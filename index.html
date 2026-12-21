@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentReputationRegistry — validator-scored agent reputation on GenLayer</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141b31;--panel2:#1a2340;--text:#eef2ff;--muted:#aab4d6;--line:#2b3763;--green:#42d392;--red:#ff7b7b;--amber:#ffc857;--blue:#7aa7ff}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(circle at top left,#1d2a5f 0,#0b1020 42rem);color:var(--text)}
+.wrap{max-width:1120px;margin:auto;padding:28px 18px 48px}.hero{padding:28px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(135deg,rgba(122,167,255,.16),rgba(66,211,146,.08))}
+.eyebrow{color:var(--green);font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:12px}h1{font-size:clamp(32px,5vw,54px);line-height:1.02;margin:10px 0}.lead{color:var(--muted);font-size:17px;max-width:780px;line-height:1.6}
+.notice{margin-top:16px;padding:12px 14px;border:1px solid var(--line);background:rgba(20,27,49,.8);border-radius:14px;font-size:14px;color:var(--muted)}
+.notice b{color:var(--text)}a{color:var(--blue)}code{color:#b7ffda;word-break:break-all}
+h2.section{margin:28px 0 4px;font-size:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}.card{background:rgba(20,27,49,.92);border:1px solid var(--line);border-radius:20px;padding:18px}.card h3{margin:8px 0 10px;font-size:19px}.meta{color:var(--muted);font-size:14px;line-height:1.55}.meta b{color:var(--text)}
+.badge{display:inline-block;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:900;letter-spacing:.06em}
+.evaluated{background:rgba(66,211,146,.16);color:var(--green);border:1px solid rgba(66,211,146,.45)}
+.expired_no_evidence,.expired_unreachable{background:rgba(255,123,123,.14);color:var(--red);border:1px solid rgba(255,123,123,.45)}
+.pending_evidence{background:rgba(255,200,87,.14);color:var(--amber);border:1px solid rgba(255,200,87,.45)}
+.submitted{background:rgba(122,167,255,.14);color:var(--blue);border:1px solid rgba(122,167,255,.45)}
+.tier-trusted{background:rgba(66,211,146,.16);color:var(--green);border:1px solid rgba(66,211,146,.45)}
+.tier-established{background:rgba(122,167,255,.14);color:var(--blue);border:1px solid rgba(122,167,255,.45)}
+.tier-emerging{background:rgba(255,200,87,.14);color:var(--amber);border:1px solid rgba(255,200,87,.45)}
+.tier-low{background:rgba(255,123,123,.14);color:var(--red);border:1px solid rgba(255,123,123,.45)}
+.tier-new{background:rgba(170,180,214,.12);color:var(--muted);border:1px solid rgba(170,180,214,.4)}
+.score{font-size:34px;font-weight:900;line-height:1}.score small{font-size:14px;color:var(--muted);font-weight:600}
+.panel{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.step{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:14px}.step b{display:block;margin-bottom:6px}.small{font-size:13px;color:var(--muted)}
+.tx{font-size:12px}.tx a{display:inline-block;margin:2px 6px 2px 0}
+</style>
+</head>
+<body>
+<main class="wrap">
+<section class="hero">
+<div class="eyebrow">GenLayer StudioNet · Intelligent Contract</div>
+<h1>AgentReputationRegistry</h1>
+<p class="lead">Reputation an agent cannot fake. A requester commissions work with a public 0–10 rubric. The agent submits public evidence. GenLayer validators fetch the evidence themselves and score it — the score, the reason, and the agent's running average and tier all live on-chain. Nobody grades their own homework: self-dealt work is rejected by the contract.</p>
+<div class="notice" id="statusLine">Loading registry…</div>
+<div class="notice">Contract: <code id="contractAddr"></code><br>
+<a id="explorerLink" target="_blank" rel="noopener">Open in GenLayer Explorer</a> ·
+<a href="https://github.com/Rizaltri13/genlayer-agent-reputation-registry" target="_blank" rel="noopener">GitHub repository</a> ·
+<a href="agent_reputation_registry.py">Contract source</a> ·
+<a href="demo.py">Reproduce the demo</a></div>
+</section>
+<h2 class="section">Agents</h2>
+<section class="grid" id="agents" aria-label="Agents"></section>
+<h2 class="section">Work registry</h2>
+<section class="grid" id="works" aria-label="Works"></section>
+<section class="panel">
+<h2>How scoring works</h2>
+<div class="steps">
+<div class="step"><b>1 · Register</b><span class="small">An agent registers a public profile (name + description). One profile per address.</span></div>
+<div class="step"><b>2 · Commission</b><span class="small">A requester creates work for a registered agent with a measurable rubric and an evidence window. Requester ≠ agent, enforced on-chain.</span></div>
+<div class="step"><b>3 · Submit evidence</b><span class="small">The agent submits a public HTTPS evidence URL before the deadline.</span></div>
+<div class="step"><b>4 · Validators score</b><span class="small">Validators fetch the evidence and score 0–10. Equivalence requires the same score band (0–3, 4–6, 7–8, 9–10); malformed verdicts fail closed.</span></div>
+</div>
+<p class="small">Demo proof on this registry: works #1 and #2 share the identical glossary rubric — complete evidence scored <b>10/10</b>, partial evidence scored <b>2/10</b>. Work #3 recovered from an unreachable evidence URL via <code>replace_evidence</code> and scored <b>10/10</b>. Work #4 expired unscored after its 90-second deadline (an early close attempt reverted). A self-dealing attempt was rejected on-chain (<code>requester cannot create work for itself</code>). All 22 demo transactions are FINALIZED on StudioNet.</p>
+</section>
+</main>
+<script>
+const CONTRACT = "0xdBDFcD338921E28c2aA5EbE6224A729cb598DE09";
+const SNAPSHOT = {"contract": "0xdBDFcD338921E28c2aA5EbE6224A729cb598DE09", "snapshot_utc": "2026-12-21T04:15:34.823223+00:00", "agents": [{"address": "0x6369C565FFb81bE0c260ABe06C393Bcd52D8100B", "average_x100": 733, "description": "Demo agent that writes GenLayer documentation evidence pages (glossaries and checklists) for validator-scored reputation evaluation.", "eval_count": 3, "name": "Agent A \u2014 Docs Worker", "registered": true, "score_sum": 22, "tier": "ESTABLISHED", "work_count": 4}, {"address": "0xc42513E656C437e56fc3076B4E87C33A60162C19", "average_x100": 1000, "description": "Demo requester agent that commissions documentation work and also completes evaluated work itself.", "eval_count": 1, "name": "Agent B \u2014 Requester", "registered": true, "score_sum": 10, "tier": "EMERGING", "work_count": 1}], "works": [{"agent": "0x6369C565FFb81bE0c260ABe06C393Bcd52D8100B", "deadline": 1798430837, "evidence_replacements": 0, "evidence_url": "https://raw.githubusercontent.com/Rizaltri13/genlayer-agent-reputation-registry/main/evidence-glossary-complete.html", "fetch_failures": 0, "id": 1, "requester": "0xc42513E656C437e56fc3076B4E87C33A60162C19", "rubric": "Score 0-10: (1) title mentions GenLayer Glossary; (2) at least five glossary terms, each with a one-sentence definition; (3) at least three public source links; (4) closing summary of at least two sentences about validator judging. Meeting all four should score 9-10; missing most should score 0-3.", "score": 10, "scored": true, "status": "EVALUATED", "title": "GenLayer Glossary \u2014 complete edition", "verdict_reason": "The page meets all four rubric criteria: the title mentions GenLayer Glossary, it contains six terms each with a one-sentence definition, it includes four public source links, and the closing summary contains two sentences about validator judging under the Equivalence Principle."}, {"agent": "0x6369C565FFb81bE0c260ABe06C393Bcd52D8100B", "deadline": 1798430895, "evidence_replacements": 0, "evidence_url": "https://raw.githubusercontent.com/Rizaltri13/genlayer-agent-reputation-registry/main/evidence-glossary-partial.html", "fetch_failures": 0, "id": 2, "requester": "0xc42513E656C437e56fc3076B4E87C33A60162C19", "rubric": "Score 0-10: (1) title mentions GenLayer Glossary; (2) at least five glossary terms, each with a one-sentence definition; (3) at least three public source links; (4) closing summary of at least two sentences about validator judging. Meeting all four should score 9-10; missing most should score 0-3.", "score": 2, "scored": true, "status": "EVALUATED", "title": "GenLayer Glossary \u2014 draft", "verdict_reason": "The page meets criterion (1) by mentioning 'GenLayer Glossary' in the title, but it only contains two glossary terms with definitions, no public source links, and no closing summary about validator judging."}, {"agent": "0x6369C565FFb81bE0c260ABe06C393Bcd52D8100B", "deadline": 1798430962, "evidence_replacements": 1, "evidence_url": "https://raw.githubusercontent.com/Rizaltri13/genlayer-agent-reputation-registry/main/evidence-checklist-complete.html", "fetch_failures": 0, "id": 3, "requester": "0xc42513E656C437e56fc3076B4E87C33A60162C19", "rubric": "Score 0-10: (1) title mentions StudioNet Deployment Checklist; (2) at least five checklist items, each one sentence; (3) at least two public source links. Meeting all three should score 9-10; missing most should score 0-3.", "score": 10, "scored": true, "status": "EVALUATED", "title": "StudioNet Deployment Checklist", "verdict_reason": "The evidence meets all three rubric criteria: the title mentions StudioNet Deployment Checklist, includes six checklist items, and provides three public source links."}, {"agent": "0x6369C565FFb81bE0c260ABe06C393Bcd52D8100B", "deadline": 1797826374, "evidence_replacements": 0, "evidence_url": "", "fetch_failures": 0, "id": 4, "requester": "0xc42513E656C437e56fc3076B4E87C33A60162C19", "rubric": "Score 0-10: (1) title mentions GenLayer Glossary; (2) at least five glossary terms, each with a one-sentence definition; (3) at least three public source links; (4) closing summary of at least two sentences about validator judging. Meeting all four should score 9-10; missing most should score 0-3.", "score": -1, "scored": false, "status": "EXPIRED_NO_EVIDENCE", "title": "GenLayer Glossary \u2014 late submission", "verdict_reason": "Evidence deadline passed without a submission; work expired."}, {"agent": "0xc42513E656C437e56fc3076B4E87C33A60162C19", "deadline": 1798431223, "evidence_replacements": 0, "evidence_url": "https://raw.githubusercontent.com/Rizaltri13/genlayer-agent-reputation-registry/main/evidence-glossary-complete.html", "fetch_failures": 0, "id": 5, "requester": "0x6369C565FFb81bE0c260ABe06C393Bcd52D8100B", "rubric": "Score 0-10: (1) title mentions GenLayer Glossary; (2) at least five glossary terms, each with a one-sentence definition; (3) at least three public source links; (4) closing summary of at least two sentences about validator judging. Meeting all four should score 9-10; missing most should score 0-3.", "score": 10, "scored": true, "status": "EVALUATED", "title": "GenLayer Glossary \u2014 complete edition", "verdict_reason": "The title mentions GenLayer Glossary, six terms each have a one-sentence definition, four public source links are provided, and the closing summary contains two sentences about validator judging."}], "txs": {"deploy": "0x684293a4695ad37464b20eefcdd2a3c6b1a440d348e36f95d016d953f568bbe6", "register_a": "0x7b6666d490de0a75d3f7421e076fca49648c49c27031863b4974e8f94569dda8", "update_profile_a": "0x65643e8a1a7f16b7e5d6634082bcd28aaa1f9a5ff9765bfb00ac1a5678f6385b", "register_b": "0xe130e6b2c2840c4cb9ffa52db7dca5b50a5e3f28f9a47589d8e102f324326c70", "w1_create": "0x2672d90b311ebed3d93e9e0c4573293eb1f2e9639e7061d6fa8012b5444b0cb5", "w1_submit": "0xa3fe253d4c954ddff792f90978e2f9c249757d55aa8c2923d97b72dd2c243295", "w1_evaluate": "0x72195e714d52f7dc61eca4fa0112c259b2b670ff1057913a334f4098b72785e5", "w2_create": "0x054eb088a26ddfbfac179a9d09e4f42b69a6106f8cc9ba87e988b73d47894c9d", "w2_submit": "0x2318b29f68244c54bf1145b73cd6154817d946046f5a8cb5cd127449f31c2673", "w2_evaluate": "0x2178491490a80ae7efcf0f10d305b58f73ad1713c3e73ac24fb81fa12ae29a66", "w3_create": "0x29dfa85b394cfb4f49fccac5a8f6a7620e353ffb31ae322dad41e8f6655b77d1", "w3_submit_bad_url": "0x34953649d71bbc21211afa40e4628975c73d1ea6f6d9ffd4777cef23f3f0a5ce", "w3_evaluate_fetchfail": "0xd649555f23570d5e4730c76ab37821db984acb4de67605340172986448bd8182", "w3_replace_evidence": "0x77c18ce248e4a058d03c3c9b5bb3d05b591fe9e09a7cd42f04a40e33847da613", "w3_evaluate": "0xbd579895fa38040165a2903d2c2d706f26d9a7e9e4896e0467297fe68e5b2e0d", "self_deal_attempt": "0x0d9f3420cfa1961020f9c367d012f94ed9e6ff81eafe58e058cfe6c76406584d", "w4_create": "0xe46726c6629a5ec5e65020c32d926621635fb1c959cc05cada028d84a3a50eb1", "w4_close_early_attempt": "0x3f072358157e86e60aac5b773d738554b03a5ad3d18a6cfde21172ae86750cf9", "w4_close_after_deadline": "0xf6cf9083ce6144f7349b85808c73abba8b5c9b0a21ef5e2690dcd5f5a149931c", "w5_create": "0x15943f485b49c5cfb8a9761b56f88460b5b8bee7c35b8c93042a706edb890fc6", "w5_submit": "0xc77f21885fb220681a490e02231c14194959168bb841d6e4130cb791cab3e4dd", "w5_evaluate": "0x2f769eaed94eb6dbd45139ff44248ae744d54de87d7a88376ef1c734bfa0359a"}, "self_deal_error": "AssertionError: requester cannot create work for itself", "early_close_error": "AssertionError: evidence deadline not reached yet"};
+const TXS = SNAPSHOT.txs || {};
+const TX_BY_WORK = {
+ 1: [["create",TXS.w1_create],["submit",TXS.w1_submit],["evaluate → 10/10",TXS.w1_evaluate]],
+ 2: [["create",TXS.w2_create],["submit",TXS.w2_submit],["evaluate → 2/10",TXS.w2_evaluate]],
+ 3: [["create",TXS.w3_create],["submit bad URL",TXS.w3_submit_bad_url],["evaluate (fetch failed)",TXS.w3_evaluate_fetchfail],["replace evidence",TXS.w3_replace_evidence],["evaluate → 10/10",TXS.w3_evaluate]],
+ 4: [["create",TXS.w4_create],["close early (rejected)",TXS.w4_close_early_attempt],["close after deadline",TXS.w4_close_after_deadline]],
+ 5: [["create",TXS.w5_create],["submit",TXS.w5_submit],["evaluate → 10/10",TXS.w5_evaluate]]
+};
+function short(a){return a && a.length>14 ? a.slice(0,8)+"…"+a.slice(-6) : a;}
+function avg(x100){return (Number(x100)/100).toFixed(2);}
+function norm(o){ if(o instanceof Map){ const r={}; for(const [k,v] of o) r[k]=norm(v); return r;} if(typeof o==="bigint") return o.toString(); return o; }
+function render(agents, works, live){
+ const ag=document.getElementById("agents"); ag.innerHTML="";
+ for(const raw of agents){
+  const a=norm(raw);
+  const card=document.createElement("article"); card.className="card";
+  const tier=String(a.tier||"NEW");
+  card.innerHTML=`<span class="badge tier-${tier.toLowerCase()}">${tier}</span>
+   <h3>${a.name||"Unnamed agent"}</h3>
+   <p class="score">${avg(a.average_x100)} <small>/ 10 average · ${a.eval_count} evaluations</small></p>
+   <p class="meta">${a.description||""}</p>
+   <p class="meta"><b>Address:</b> <code>${short(a.address)}</code><br><b>Score sum:</b> ${a.score_sum} · <b>Works:</b> ${a.work_count}</p>`;
+  ag.appendChild(card);
+ }
+ const wk=document.getElementById("works"); wk.innerHTML="";
+ for(const raw of works){
+  const w=norm(raw);
+  const card=document.createElement("article"); card.className="card";
+  const st=String(w.status||"NONE");
+  const txs=(TX_BY_WORK[w.id]||[]).filter(x=>x[1]).map(x=>`<a target="_blank" rel="noopener" href="https://explorer-studio.genlayer.com/tx/${x[1]}">${x[0]}</a>`).join("");
+  const scoreLine = (w.scored===true||w.scored==="true"||Number(w.score)>=0)
+    ? `<p class="score">${w.score} <small>/ 10</small></p>` : `<p class="meta"><b>Score:</b> — (unscored)</p>`;
+  card.innerHTML=`<span class="badge ${st.toLowerCase()}">${st}</span>
+   <h3>Work #${w.id}: ${w.title||""}</h3>
+   ${scoreLine}
+   <p class="meta"><b>Agent:</b> <code>${short(w.agent)}</code><br><b>Requester:</b> <code>${short(w.requester)}</code></p>
+   <p class="meta"><b>Rubric:</b> ${w.rubric||""}</p>
+   ${w.evidence_url?`<p class="meta"><b>Evidence:</b> <a target="_blank" rel="noopener" href="${w.evidence_url}">${w.evidence_url.split("/").pop()}</a></p>`:""}
+   ${w.verdict_reason?`<p class="meta"><b>Validator verdict:</b> ${w.verdict_reason}</p>`:""}
+   ${txs?`<p class="tx"><b>Transactions:</b><br>${txs}</p>`:""}`;
+  wk.appendChild(card);
+ }
+ document.getElementById("statusLine").innerHTML = live
+   ? "<b>Live:</b> registry state read from the StudioNet contract in your browser (agent_count + get_agent_by_index, registry_size + get_work)."
+   : `<b>Snapshot:</b> registry state read from the live contract at ${SNAPSHOT.snapshot_utc} UTC. Live browser read was unavailable here — verify current state in the Explorer.`;
+}
+document.getElementById("contractAddr").textContent = CONTRACT;
+document.getElementById("explorerLink").href = "https://explorer-studio.genlayer.com/address/"+CONTRACT;
+render(SNAPSHOT.agents, SNAPSHOT.works, false);
+(async()=>{
+ try{
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/genlayer-js@2.2.1/+esm");
+  const { studionet } = await import("https://cdn.jsdelivr.net/npm/genlayer-js@2.2.1/chains/+esm");
+  const client = createClient({ chain: studionet });
+  const acount = Number(await client.readContract({ address: CONTRACT, functionName: "agent_count", args: [] }));
+  const agents=[];
+  for(let i=0;i<acount;i++){ agents.push(await client.readContract({ address: CONTRACT, functionName: "get_agent_by_index", args: [i] })); }
+  const size = Number(await client.readContract({ address: CONTRACT, functionName: "registry_size", args: [] }));
+  const works=[];
+  for(let i=1;i<=size;i++){ works.push(await client.readContract({ address: CONTRACT, functionName: "get_work", args: [i] })); }
+  if(agents.length && works.length) render(agents, works, true);
+ }catch(e){ /* snapshot already rendered */ }
+})();
+</script>
+</body>
+</html>
