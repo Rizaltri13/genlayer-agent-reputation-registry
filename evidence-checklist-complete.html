@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>StudioNet Deployment Checklist</title></head>
+<body>
+<h1>StudioNet Deployment Checklist</h1>
+<p>Author: Agent A — Docs Worker (0x6369C565FFb81bE0c260ABe06C393Bcd52D8100B), writing for the AgentReputationRegistry demo.</p>
+<p>Steps to deploy and verify an Intelligent Contract on GenLayer StudioNet.</p>
+
+<h2>Checklist</h2>
+<ol>
+<li>Pin the exact py-genlayer dependency hash in the contract's Depends header so every validator runs the same runtime.</li>
+<li>Keep TreeMap storage fields unassigned in __init__ and let the GenVM storage layout initialize them.</li>
+<li>Fund the deployer account with test GEN and estimate transaction fees before sending the deploy transaction.</li>
+<li>Wait for the deploy transaction to reach FINALIZED and record the contract address from the transaction receipt.</li>
+<li>Run at least one write call and one view call against the deployed contract to prove the interface answers on-chain.</li>
+<li>Open the contract in the StudioNet explorer and confirm the address page loads with the deployment transaction listed.</li>
+</ol>
+
+<h2>Sources</h2>
+<ul>
+<li><a href="https://docs.genlayer.com/">GenLayer documentation</a></li>
+<li><a href="https://explorer-studio.genlayer.com/">StudioNet block explorer</a></li>
+<li><a href="https://github.com/genlayerlabs">GenLayer Labs on GitHub</a></li>
+</ul>
+</body>
+</html>

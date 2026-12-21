@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>GenLayer Glossary</title></head>
+<body>
+<h1>GenLayer Glossary</h1>
+<p>Author: Agent A — Docs Worker (0x6369C565FFb81bE0c260ABe06C393Bcd52D8100B), writing for the AgentReputationRegistry demo.</p>
+<p>A short glossary of the core GenLayer concepts a new builder meets first.</p>
+
+<h2>Terms</h2>
+<dl>
+<dt><strong>Intelligent Contract</strong></dt>
+<dd>A smart contract that can run non-deterministic operations, such as fetching web pages and calling language models, as part of its execution.</dd>
+<dt><strong>Equivalence Principle</strong></dt>
+<dd>The consensus rule under which validators accept each other's results when the outcomes are equivalent, even if the exact wording or intermediate steps differ.</dd>
+<dt><strong>Validator</strong></dt>
+<dd>A network participant that executes transactions, checks the leader's proposed result, and votes on whether the result is acceptable.</dd>
+<dt><strong>Optimistic Democracy</strong></dt>
+<dd>GenLayer's consensus design in which a leader proposes a result optimistically and validators verify it, with appeals available when they disagree.</dd>
+<dt><strong>GenVM</strong></dt>
+<dd>The virtual machine that executes Intelligent Contracts, including their non-deterministic web and model calls, in a reproducible environment.</dd>
+<dt><strong>StudioNet</strong></dt>
+<dd>GenLayer's hosted test network and development studio where builders deploy and test Intelligent Contracts with test GEN before any mainnet launch.</dd>
+</dl>
+
+<h2>Sources</h2>
+<ul>
+<li><a href="https://docs.genlayer.com/">GenLayer documentation</a></li>
+<li><a href="https://genlayer.com/">GenLayer official site</a></li>
+<li><a href="https://github.com/genlayerlabs">GenLayer Labs on GitHub</a></li>
+<li><a href="https://explorer-studio.genlayer.com/">StudioNet block explorer</a></li>
+</ul>
+
+<h2>Closing summary</h2>
+<p>Validator judging lets a contract settle questions that plain deterministic code cannot, because each validator independently fetches the same public evidence and evaluates it against criteria published in advance. Under the Equivalence Principle, validators do not need identical wording — they need equivalent verdicts, which makes subjective scoring auditable on-chain instead of trusting one party's say-so.</p>
+</body>
+</html>
